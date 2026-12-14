@@ -3,6 +3,21 @@
 Hand over files for a while. Put them in a drawer, share the drawer with accounts on the same server or pass on a
 link, and when the drawer expires, everything in it is gone by itself. Self-hosted, for a family or a small group.
 
+![A drawer with its files: the flat's contract, meter readings and floor plans, two files marked new from the person it is shared with](docs/screenshots/drawer.png)
+
+*A drawer shared with another account: what they put in is marked "New", and every file says who added it and
+whether somebody picked it up.*
+
+![Holiday photos as tiles in the dark look, with the time left until the drawer expires](docs/screenshots/tiles.png)
+
+*Pictures as tiles, here in the dark look. Each drawer says how long it has left.*
+
+<p>
+  <img src="docs/screenshots/phone.png" alt="A drawer on a phone: its files, the days left and a large button to add photos, files or pictures from the camera" width="30%">
+</p>
+
+*On a phone nextrans installs from the browser as an app; for iPhone and iPad there is also the app in the App Store.*
+
 ## What is there
 
 - **Drawers that expire.** A drawer holds files and folders for a day, a week, a month or until a day you pick, up to
