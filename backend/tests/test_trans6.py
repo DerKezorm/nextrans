@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -438,7 +439,10 @@ def test_trans5_trans6_every_table_of_the_drawers_counts_on_and_an_older_one_is_
     try:
         cursor = raw.cursor()
         cursor.execute("PRAGMA foreign_keys=OFF")
-        cursor.execute(made["drawers"].replace("AUTOINCREMENT", "").replace("CREATE TABLE drawers", 'CREATE TABLE "_old"'))
+        # A table rebuilt once (by an earlier test in the same worker) is stored as CREATE TABLE "drawers", quoted.
+        old_drawers = re.sub(r'^CREATE TABLE\s+("?)drawers\1', 'CREATE TABLE "_old"', made["drawers"].replace("AUTOINCREMENT", ""))
+        assert old_drawers.startswith('CREATE TABLE "_old"')
+        cursor.execute(old_drawers)
         cursor.execute('INSERT INTO "_old" SELECT * FROM drawers')
         cursor.execute("DROP TABLE drawers")
         cursor.execute('ALTER TABLE "_old" RENAME TO drawers')
