@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The symbols carry a version (?v=1): a new mark must not come from an old entry in the browser's cache. The tab's
+         icon is the small one-colour mark (below 24 px), following the system's light or dark inside the SVG. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" />
+    <!-- Installable as an app: the manifest, the symbols (scripts/symbols.sh), the service worker /sw.js. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0b0b0f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="nextrans" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="application-name" content="nextrans" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>nextrans</title>
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

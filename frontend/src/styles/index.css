@@ -1,0 +1,294 @@
+@import 'tailwindcss';
+
+/* nextrans: the gray tones of the nex family, accent Messing (design system "nextrans Designsystem"). */
+@theme {
+  --color-ink-950: #0b0b0f; /* page background */
+  --color-ink-900: #101016; /* sidebar */
+  --color-ink-850: #16161d; /* cards, tiles */
+  --color-ink-800: #1d1d26; /* cards on hover */
+  --color-ink-700: #26262f; /* border */
+  --color-ink-600: #3a3a46;
+  --color-edge: #66667a; /* the edge of a field: 3:1 to its ground */
+
+  --color-mist-100: #f2f2f5; /* text */
+  --color-mist-200: #dcdce4;
+  --color-mist-300: #c3c3ce;
+  --color-mist-400: #aeaebc;
+  --color-mist-500: #9a9aa8; /* dimmed text */
+  --color-mist-600: #858594; /* small text: 4.5:1 on every ground */
+
+  /* Messing: buttons and bars in 500, hover 600, accent as text in 400 and 300, focus in 700. */
+  --color-accent-300: #e6df8f;
+  --color-accent-400: #e6df8f;
+  --color-accent-500: #d6cd5c;
+  --color-accent-600: #c4bb4a;
+  --color-accent-700: #d6cd5c;
+  --color-accent-wash: rgb(214 205 92 / 0.16);
+  --color-highlight: rgb(214 205 92 / 0.3);
+  --color-progress: #d6cd5c;
+
+  --color-on-accent: #1c1a05;
+  --color-on-bad: #2a0a10;
+
+  --color-ok-500: #4ade80;
+  /* Warnings in orange, never yellow. */
+  --color-warn-500: #fb923c;
+  --color-bad-500: #fb7185;
+
+  --color-scrim: rgb(6 6 10 / 0.85);
+
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace;
+
+  --radius-button: 9px;
+  --radius-tile: 12px;
+  --radius-dialog: 16px;
+}
+
+/* Light mode: only swap the values behind the same names. */
+:root[data-theme='light'] {
+  --color-ink-950: #f5f5f8;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #ffffff;
+  --color-ink-800: #ececf2;
+  --color-ink-700: #dcdce4;
+  --color-ink-600: #b4b4c2;
+  --color-edge: #8a8a97;
+
+  --color-mist-100: #14141a;
+  --color-mist-200: #26262f;
+  --color-mist-300: #3c3c48;
+  --color-mist-400: #4e4e5c;
+  --color-mist-500: #61616f;
+  --color-mist-600: #696976;
+
+  /* Messing in light: buttons in brass with white text, accent as text in the deep brass. */
+  --color-accent-300: #5f5a0d;
+  --color-accent-400: #5f5a0d;
+  --color-accent-500: #736d12;
+  --color-accent-600: #5f5a0d;
+  --color-accent-700: #736d12;
+  --color-accent-wash: rgb(115 109 18 / 0.12);
+  --color-highlight: rgb(115 109 18 / 0.25);
+  --color-progress: #736d12;
+
+  --color-on-accent: #ffffff;
+  --color-on-bad: #ffffff;
+
+  --color-ok-500: #166534;
+  --color-warn-500: #b45309;
+  --color-bad-500: #b91c3c;
+
+  --color-scrim: rgb(20 20 30 / 0.35);
+}
+
+/* The colours of the shared kit (bauplaene/ui, `src/vendor/nexui`): nextrans's tones by name (Messing as the accent), so
+   light mode follows by itself. The kit has no colour of its own; every nex app sets the same names to its tones. */
+:root {
+  --nexui-accent: var(--color-accent-500);
+  --nexui-accent-hover: var(--color-accent-600);
+  --nexui-on-accent: var(--color-on-accent);
+  --nexui-accent-text: var(--color-accent-400);
+  --nexui-surface: var(--color-ink-850);
+  --nexui-surface-raised: var(--color-ink-800);
+  --nexui-surface-hover: var(--color-ink-700);
+  --nexui-field: var(--color-ink-900);
+  --nexui-line: var(--color-ink-700);
+  --nexui-edge: var(--color-edge);
+  --nexui-text: var(--color-mist-100);
+  --nexui-text-muted: var(--color-mist-500);
+  --nexui-danger: var(--color-bad-500);
+  --nexui-ok: var(--color-ok-500);
+  --nexui-warn: var(--color-warn-500);
+  --nexui-disabled-bg: var(--color-ink-800);
+  --nexui-disabled-text: var(--color-mist-600);
+  --nexui-scrim: var(--color-scrim);
+  /* A picture without a photo (ui 0.1.1, `Avatar`): the letter on the hue from the name (the same on the server and
+     on the iPhone), here saturation and lightness of that ground and the letter's colour. nextrans gives accounts no
+     colour of their own, so the hue comes from the name. */
+  --nexui-avatar-saturation: 38%;
+  --nexui-avatar-lightness: 40%;
+  --nexui-avatar-text: #f2f2f5;
+}
+
+:root[data-theme='light'] {
+  --nexui-avatar-saturation: 45%;
+  --nexui-avatar-lightness: 46%;
+  --nexui-avatar-text: #ffffff;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  html[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-ink-950 text-mist-100 font-sans antialiased;
+    min-height: 100dvh;
+  }
+
+  :focus-visible {
+    @apply outline-accent-600 outline-2 outline-offset-2;
+  }
+
+  ::selection {
+    background: var(--color-highlight);
+  }
+
+  kbd {
+    @apply rounded border border-ink-700 px-1.5 font-mono text-[11px] text-mist-500;
+  }
+}
+
+@layer components {
+  /* The wordmark NEX/TRANS: TRANS in the accent as text (light #5f5a0d, dark #e6df8f). */
+  .nn-wordmark-accent {
+    color: var(--color-accent-400);
+  }
+  :root[data-theme='light'] .nn-wordmark-accent {
+    color: var(--color-accent-400);
+  }
+  /* Text over a few lines in a narrow box (a tile's title, the first lines of a note): it breaks between words, a word
+     too long for its line with a hyphen by the rules of the page's language (`<html lang>`, which follows the UI), and
+     only as the last way out anywhere in the word. Never `anywhere`/`break-all`: those cut words that would fit. */
+  .nn-wrap {
+    overflow-wrap: break-word;
+    word-break: normal;
+    -webkit-hyphens: auto;
+    hyphens: auto;
+  }
+  .nn-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-600) transparent;
+  }
+
+  .nn-menu {
+    @apply z-50 min-w-48 rounded-xl border border-ink-700 bg-ink-850 p-1 shadow-xl shadow-black/40;
+  }
+
+  .nn-menu-item {
+    @apply flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-mist-200 not-disabled:hover:bg-ink-800 not-disabled:hover:text-mist-100 disabled:opacity-40;
+  }
+
+  /* A field: 40 px, 9 px corners, brass edge and ring in focus. */
+  .nn-field {
+    @apply h-10 w-full border border-edge bg-ink-900 px-3 text-sm text-mist-100 placeholder:text-mist-600 focus:border-accent-700 focus:outline-none;
+    border-radius: var(--radius-button);
+  }
+
+  .nn-field:focus {
+    box-shadow: 0 0 0 3px rgb(214 205 92 / 0.3);
+  }
+  :root[data-theme='light'] .nn-field:focus {
+    box-shadow: 0 0 0 3px rgb(115 109 18 / 0.25);
+  }
+
+  /* A locked button stays grey in every state: each variant's hover is `not-disabled:hover:` (not `enabled:`, the
+     classes also dress links), else `.nn-btn-accent:hover` (same weight, later) would beat `.nn-btn:disabled` and paint
+     a locked button brass under the pointer. */
+  .nn-btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-ink-800 disabled:text-mist-600;
+    border-radius: var(--radius-button);
+  }
+
+  /* The one main action: brass, with its text colour (white in light, dark in dark). */
+  .nn-btn-accent {
+    @apply bg-accent-500 text-on-accent not-disabled:hover:bg-accent-600;
+  }
+
+  /* Secondary: an edge, no ground. */
+  .nn-btn-ghost {
+    @apply border border-edge text-mist-200 not-disabled:hover:bg-ink-800 not-disabled:hover:text-mist-100;
+  }
+
+  /* A picture over the whole page (an attachment, a sketch): covering in both modes, nothing of the app shows through;
+     the bar on top has a ground of its own, its words and buttons at 4.5:1 and more (WCAG AA). */
+  .nn-viewer {
+    background-color: var(--color-ink-950);
+  }
+  .nn-viewer-bar {
+    background-color: var(--color-ink-900);
+    border-bottom: 1px solid var(--color-ink-700);
+    color: var(--color-mist-100);
+  }
+
+  /* Danger: only for deleting and what cannot be undone. */
+  .nn-btn-danger {
+    @apply bg-bad-500 text-on-bad not-disabled:hover:opacity-90;
+  }
+
+  /* Quiet: text in the accent colour. */
+  .nn-btn-quiet {
+    @apply h-auto px-0 text-accent-400 not-disabled:hover:underline;
+  }
+
+  .nn-card {
+    @apply border border-ink-700 bg-ink-850;
+    border-radius: var(--radius-tile);
+  }
+
+  .nn-chosen {
+    @apply text-accent-400;
+    background: var(--color-accent-wash);
+  }
+}
+
+/* Outside the layers on purpose: these win over the utilities of the elements. */
+
+/* A field's edge at 3:1 to its ground; a field in focus keeps the accent, one without a frame stays so. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea)[class*='border-ink-7']:not(:focus) {
+  border-color: var(--color-edge);
+}
+
+/* Less motion when the system asks for it: no fades, no slides, no smooth scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * A finger's size on a phone and a tablet: every button, link and field is at least 44 px to tap. In
+ * `:where()`, so the rule weighs nothing beside the classes of an element and only lifts what is smaller; the text of
+ * a note keeps its lines, and a link inside a line of text stays in it (an inline box takes no height). A checkbox of a
+ * checklist keeps its look and gets an invisible area around it instead.
+ */
+@media (max-width: 767px), (pointer: coarse) {
+  :where(
+      button,
+      a[href],
+      select,
+      textarea,
+      input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='range']),
+      [role='button'],
+      [role='menuitem'],
+      [role='menuitemradio'],
+      [role='menuitemcheckbox'],
+      [role='tab'],
+      [role='radio'],
+      [role='option'],
+      summary
+    ):not(.ProseMirror *) {
+    min-height: 44px;
+  }
+  :where(button, a[href], input[type='color'], [role='button'], [role='tab'], [role='radio']):not(.ProseMirror *) {
+    min-width: 44px;
+  }
+  .nn-editor ul[data-type='taskList'] li > label {
+    position: relative;
+  }
+  .nn-editor ul[data-type='taskList'] li > label::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+}

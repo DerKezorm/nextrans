@@ -1,0 +1,20 @@
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# Backend
+backend/.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime data: database, backups, logs, user languages, files of drawers. Never in the repo. data-dev/ is the
+# development backend's (port 8712).
+/data/
+/data-*/
+backend/data/
+backend/data-*/
+.env

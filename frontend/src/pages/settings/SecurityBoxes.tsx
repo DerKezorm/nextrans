@@ -1,0 +1,71 @@
+/**
+ * "Sign-in and security": the boxes come from the shared account module (konten 1.4.0, `SecurityBoxes`, E70): the
+ * second factor with its recovery codes, the passkeys, "Signed-in devices", and after a password set through a link
+ * "These devices still have access". Here only what nextrans hands in: its calls (`securityCalls`), its account, its
+ * error words, and loading the account again after a change.
+ */
+import { useTranslation } from 'react-i18next'
+
+import { securityCalls, type Me } from '../../api/client'
+import { problemText } from '../../lib/errors'
+import { useAuth } from '../../state/auth'
+import {
+  PasskeysBox as ModulePasskeysBox,
+  RemainingAccess as ModuleRemainingAccess,
+  SecondFactorBoxes,
+  SecondFactorOffNotice as ModuleSecondFactorOffNotice,
+  SessionsBox as ModuleSessionsBox,
+  type SecurityAccount,
+} from '../../vendor/nexkonten/SecurityBoxes'
+
+/** A success worth a sentence that is not the usual "saved" (thrown to end an action early). */
+// eslint-disable-next-line react-refresh/only-export-components
+export class Notice extends Error {}
+
+/** What the module's boxes need to know of the own account. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function securityAccount(me: Me): SecurityAccount {
+  return {
+    app: 'nextrans',
+    name: me.name,
+    withPassword: me.sign_in === 'password',
+    totp: me.two_factor,
+    factorState: me.factor_state,
+    recoveryLeft: me.two_factor_recovery_left,
+    passkeys: me.passkeys ?? 0,
+    passkeysCanAdd: me.passkeys_can_add !== false,
+    operator: me.role === 'operator',
+  }
+}
+
+/** The second factor (authenticator app) and the recovery codes. */
+export function SecondFactor({ me }: { me: Me }) {
+  const { t, i18n } = useTranslation()
+  const { refresh } = useAuth()
+  return <SecondFactorBoxes t={t} problem={problemText} language={i18n.language} account={securityAccount(me)} calls={securityCalls} onChanged={refresh} />
+}
+
+/** The own passkeys: list, add (one window: name and password, then the browser), remove. */
+export function PasskeysBox({ me }: { me: Me }) {
+  const { t, i18n } = useTranslation()
+  const { refresh } = useAuth()
+  return <ModulePasskeysBox t={t} problem={problemText} language={i18n.language} account={securityAccount(me)} calls={securityCalls} onChanged={refresh} signInHref="/settings/sign-in" />
+}
+
+/** "Signed-in devices": this browser marked, each signed out alone, "Sign out everywhere else". */
+export function SessionsBox({ onEverywhere, busy = false }: { onEverywhere: () => Promise<unknown>; busy?: boolean }) {
+  const { t, i18n } = useTranslation()
+  return <ModuleSessionsBox t={t} problem={problemText} language={i18n.language} calls={securityCalls} onEverywhere={onEverywhere} busy={busy} />
+}
+
+/** After a password set through a link: what still has access, "Disconnect all", or put the list away. */
+export function RemainingAccess({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
+  return <ModuleRemainingAccess t={t} problem={problemText} calls={securityCalls} onDone={onDone} />
+}
+
+/** The emergency switch is down (``NEXTRANS_SECOND_FACTOR_OFF``): said plainly, as long as the server says so. */
+export function SecondFactorOffNotice({ on }: { on?: boolean }) {
+  const { t } = useTranslation()
+  return <ModuleSecondFactorOffNotice t={t} on={on} />
+}
