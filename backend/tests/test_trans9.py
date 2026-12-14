@@ -254,6 +254,12 @@ def test_trans9_ec1_a_real_download_broken_off_and_resumed_from_where_it_stopped
         start = min(got, upto)
         rest = ben.get(f"/api/downloads/entries/{entry}", headers={"Range": f"bytes={start}-"})
         assert rest.status_code == 206 and len(rest.content) == size - start
+    # The real server counts once its generator ends, which can be a moment after the last byte reached the client
+    # (seen on a slower CI runner): wait for it as for the delivery above, never longer than five seconds.
+    for _ in range(100):
+        if _rows(entry):
+            break
+        time.sleep(0.05)
     assert _rows(entry) == [(team["ben"].id, False, False)]
 
 
