@@ -308,9 +308,11 @@ describe('TRANS-4 the contents of a drawer', () => {
     expect(page.$$('entry-row').length).toBeLessThanOrEqual(300)
     await grow()
     expect(page.$$('entry-row')).toHaveLength(2000)
-    const started = performance.now()
+    // "At once" means the page sorts what it holds, without asking the server again. A clock here measured the
+    // machine: jsdom needs seconds for 2,000 rows on a slow runner.
+    const asked = page.server.calls.length
     await pick(page.$('entries-sort'), 'name')
-    expect(performance.now() - started).toBeLessThan(3000)
+    expect(page.server.calls.slice(asked).filter((call) => call.path.startsWith('/api/drawers'))).toEqual([])
     expect(names().slice(0, 2)).toEqual(['IMG_0000.jpg', 'IMG_0001.jpg'])
     expect(page.$$('entry-row')).toHaveLength(2000)
   })
