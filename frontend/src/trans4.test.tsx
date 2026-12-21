@@ -39,6 +39,7 @@ beforeEach(async () => {
 afterEach(() => {
   page.close()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -300,6 +301,15 @@ describe('TRANS-4 the contents of a drawer', () => {
   })
 
   it('TRANS-4 EC-1: 2,000 photos are all there and sort at once', { timeout: 60_000 }, async () => {
+    // jsdom has no EventSource, so the page would ask again every 15 seconds on real timers (LiveRefresh). On a slow
+    // runner this test takes longer than that, and the poll looked like sorting had asked the server. A live stream
+    // that stays quiet keeps the poll off; what is counted below is then only what sorting asks.
+    vi.stubGlobal('EventSource', class {
+      onopen: (() => void) | null = null
+      onerror: (() => void) | null = null
+      addEventListener(): void {}
+      close(): void {}
+    })
     const drawer = page.server.addDrawer({ name: 'Viele', days: 5 })
     for (let index = 0; index < 2000; index++) {
       page.server.addEntry(drawer, { name: `IMG_${String(index).padStart(4, '0')}.jpg`, size: (index % 97) * MB, created_at: new Date(2026, 11, 1, 0, index % 60, Math.floor(index / 60)).toISOString() })
