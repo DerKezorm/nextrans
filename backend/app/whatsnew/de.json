@@ -1,1 +1,14 @@
-{}
+{
+  "0.2.0": {
+    "lead": "Die Widgets der App für iPhone und iPad bleiben jetzt aktuell, ohne dass du die App öffnest.",
+    "sections": [
+      {
+        "title": "Widgets ziehen von selbst nach",
+        "where": "App für iPhone und iPad › Widgets",
+        "body": "Kommt eine Datei dazu, wird eine Schublade geteilt oder läuft eine ab, sagt der Server den Widgets „Zuletzt abgelegt“ und „Läuft bald ab“ Bescheid, und iOS zeichnet sie neu, auch wenn die App geschlossen ist. Kommen viele Änderungen hintereinander, dauert es ein paar Minuten; wie oft ein Widget neu gezeichnet wird, entscheidet iOS. Dafür braucht es die nächste Fassung der App; ältere gehen weiter wie bisher."
+      }
+    ],
+    "smallTitle": "",
+    "small": []
+  }
+}

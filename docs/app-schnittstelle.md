@@ -12,7 +12,7 @@ Everything is JSON over HTTPS unless noted. Times are ISO 8601 in UTC, and sizes
 1. **Find the server.** `GET /api/app/1/hello` needs no key.
 
    ```json
-   {"app": "nextrans", "api": 1, "min_api": 1, "version": "0.1.0", "sign_in": ["password", "oidc"],
+   {"app": "nextrans", "api": 1, "min_api": 1, "version": "0.2.0", "sign_in": ["password", "oidc"],
     "features": ["drawers", "uploads", "idempotency", "sharing", "guest_links", "mailbox", "previews", "live",
                  "recent", "changes", "guest_link_ensure", "device_locale", "preview_ticket", "push",
                  "widget_push"],

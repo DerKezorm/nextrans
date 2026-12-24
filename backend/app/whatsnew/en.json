@@ -1,1 +1,14 @@
-{}
+{
+  "0.2.0": {
+    "lead": "The widgets of the app for iPhone and iPad now stay up to date without opening the app.",
+    "sections": [
+      {
+        "title": "Widgets keep up by themselves",
+        "where": "App for iPhone and iPad › Widgets",
+        "body": "When a file is added, a drawer is shared or one runs out, the server tells the widgets “Recently Put In” and “Expiring Soon”, and iOS draws them anew, also while the app is closed. When many changes come one after the other it takes a few minutes, and iOS has the last word on how often a widget is drawn. It needs the next version of the app; older ones go on as before."
+      }
+    ],
+    "smallTitle": "",
+    "small": []
+  }
+}
