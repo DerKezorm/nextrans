@@ -44,7 +44,16 @@ from app.models import MEMBER, OPERATOR, Account, Base, Setting  # noqa: E402
 from app.models_drawers import ChangeClock, ChangeGone  # noqa: E402
 from app.routers import health  # noqa: E402
 from app.security import SESSION_COOKIE, brake, hash_password, start_session  # noqa: E402
-from app.services import blobs, device_push, geraete, guest_links, storage, totp, updates  # noqa: E402
+from app.services import (  # noqa: E402
+    blobs,
+    device_push,
+    geraete,
+    guest_links,
+    storage,
+    totp,
+    updates,
+    widget_push,
+)
 
 DATA_DIR = _DATA
 TAB = {"X-Nextrans-Client": "tab-tests000"}
@@ -158,6 +167,7 @@ def clean_db(schema: None) -> Iterator[None]:
     blobs.forget()
     guest_links.forget_places()
     device_push.forget()
+    widget_push.WIDGETS.forget()
     # Nothing ever goes to the real push relay from a test: a test that wants the posts puts its recorder here.
     geraete.Hooks.send = _no_relay
     clock.reset()

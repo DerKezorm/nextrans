@@ -14,11 +14,12 @@ Everything is JSON over HTTPS unless noted. Times are ISO 8601 in UTC, and sizes
    ```json
    {"app": "nextrans", "api": 1, "min_api": 1, "version": "0.1.0", "sign_in": ["password", "oidc"],
     "features": ["drawers", "uploads", "idempotency", "sharing", "guest_links", "mailbox", "previews", "live",
-                 "recent", "changes", "guest_link_ensure", "device_locale", "preview_ticket", "push"],
+                 "recent", "changes", "guest_link_ensure", "device_locale", "preview_ticket", "push",
+                 "widget_push"],
     "pairing": ["qr", "code", "browser", "icloud"]}
    ```
 
-   `push` appears only while a relay is set.
+   `push` and `widget_push` appear only while a relay is set.
 2. **Pair the device.** There are two ways (from the module):
    - **QR code.** The person opens *Mein Konto › Verbindungen › iPhone oder iPad verbinden* in the browser. The app
      scans the code and sends `POST /api/app/1/pairing/{id}/key` with
@@ -325,6 +326,24 @@ nothing shown) when something it sees changed: a drawer, its entries, a share, "
 per account; several changes in that minute make one. Its message is `{"type": "changed", "title": "", "text": "",
 "account": …, "server": …}`. On it, ask `GET /api/changes?since=<anchor>`. `changed` is not a kind to pick; it never
 shows in the lists of kinds.
+
+### The widgets
+
+iOS 26 lets the server tell the widgets directly, without waking the app (WidgetKit push). Only with `widget_push` in
+`features`:
+
+- `PUT /api/app/1/widgets/push` `{"ticket": "…"}` names the relay's ticket for this device's widgets. It is another one
+  than the ticket of the notifications. The same call again changes nothing. **204**.
+- `DELETE /api/app/1/widgets/push`: no widget on this device any more. **204**. Disconnecting the device does it too.
+
+The push carries nothing. On it, the widget asks the server itself. It comes when something the widgets *Zuletzt
+abgelegt* and *Läuft bald ab* draw has changed: one of the newest files with its name, picture, "new" and drawer, how
+many files there are and came that day, one of the next drawers to run out with its name, look, end and owner. A
+folder, a pickup, a link or a drawer that merely gets closer to its end sends nothing; a drawer that ran out does.
+
+It comes after 20 seconds of calm, after two minutes at the latest, and at most every five minutes per account. So an
+upload of many files makes a few. The device that made the change itself is not told; it draws its widgets anew by
+itself.
 
 ## Recently added
 

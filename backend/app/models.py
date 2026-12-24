@@ -356,6 +356,20 @@ class ApiToken(Base):
     push_zone: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
+class WidgetPush(Base):
+    """Where the widgets of a paired device are told that what they show changed (module geraete 0.2.0): the relay's
+    ticket for them, another one than the device's own, and the mark of what they were told of last. It goes with its
+    device."""
+
+    __tablename__ = "widget_push"
+
+    device_id: Mapped[int] = mapped_column(ForeignKey("api_tokens.id", ondelete="CASCADE"), primary_key=True,
+                                           autoincrement=False)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    ticket: Mapped[str] = mapped_column(String(2000))
+    shown: Mapped[str] = mapped_column(String(64), default="", server_default="")
+
+
 class AppPairing(Base):
     """A pairing started in the browser (QR code and the code to type): ten minutes, one device. Secret and code are
     kept as SHA-256 only (module geraete)."""

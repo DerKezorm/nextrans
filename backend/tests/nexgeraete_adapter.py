@@ -16,6 +16,7 @@ table holds it, with only name, hash of the whole key and when it came.
 from __future__ import annotations
 
 import secrets
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -63,17 +64,31 @@ class Adapter(StandardAdapter):
             client.close()
         Hooks.send = None
         Hooks.offset = timedelta(0)
+        self.widgets().forget()
+        self.widgets().clock = time.monotonic
         if self._heard in Hooks.listeners:
             Hooks.listeners.remove(self._heard)
 
     def restart(self) -> None:
-        """Nothing about devices is kept in memory but the brake; it starts anew."""
+        """Nothing about devices is kept in memory but the brake and which widgets wait; both start anew."""
         from app.vendor.nexkonten.brake import BRAKE
 
         for client in self.clients.values():
             client.close()
         self.clients = {}
         BRAKE.forget()
+        self.widgets().forget()
+
+    def widgets(self) -> Any:
+        from app.services.widget_push import WIDGETS
+
+        return WIDGETS
+
+    def change_widgets(self, account: str = "owner") -> None:
+        """Another drawer that runs out, made in the browser."""
+        from tests.drawer_helpers import make_drawer
+
+        make_drawer(self.client(account), "Something else")
 
     def config(self) -> Any:
         from app.services.geraete import CONFIG

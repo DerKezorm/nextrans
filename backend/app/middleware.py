@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from . import acting
 from .services import logs
 
 logger = logging.getLogger("nextrans.api")
@@ -118,6 +119,7 @@ class RequestContextMiddleware:
         request_id = secrets.token_hex(3)
         scope.setdefault("state", {})["request_id"] = request_id
         token = logs.bind_request(request_id)
+        bound = acting.bind(scope["state"])
         start = time.perf_counter()
         status = 0
         path = scope.get("path", "?")
@@ -151,6 +153,7 @@ class RequestContextMiddleware:
             elif not path.startswith(QUIET_PATHS):
                 logger.debug("%s %s -> %s in %dms", method, path, status, duration)
         finally:
+            acting.unbind(bound)
             logs.unbind_request(token)
 
 

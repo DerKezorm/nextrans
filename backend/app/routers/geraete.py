@@ -6,9 +6,10 @@ type), ``/app-connect`` (the page the app opens to sign in), ``/app-devices`` (l
 notification per device), ``/server/accounts/{id}/devices`` (the operator).
 
 App (``/api/app/1``): from the module ``hello`` (no key), ``pairing/{id}/key``, ``pairing/code``, ``devices``,
-``device``, ``push`` and ``push/kinds``, and of nextrans's own ``me`` and ``device/locale`` (the language and time
-zone of the device's notifications, SRV-11; ``services/device_push.py``). Everything else a device does goes through
-nextrans's member routes under ``/api`` with its key (``deps.require_account``; ``docs/app-schnittstelle.md``).
+``device``, ``push``, ``push/kinds`` and ``widgets/push`` (the ticket of the device's widgets,
+``services/widget_push.py``), and of nextrans's own ``me`` and ``device/locale`` (the language and time zone of the
+device's notifications, SRV-11; ``services/device_push.py``). Everything else a device does goes through nextrans's
+member routes under ``/api`` with its key (``deps.require_account``; ``docs/app-schnittstelle.md``).
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from ..db import SessionLocal
 from ..deps import client_ip, require_account, require_operator
 from ..errors import error
 from ..models import ApiToken
-from ..services import geraete, settings_service
+from ..services import geraete, settings_service, widget_push
 from ..services.oidc_store import SqlStore
 from ..vendor import nexgeraete
 from ..vendor.nexgeraete import api
@@ -45,8 +46,9 @@ FEATURES = ("drawers", "uploads", "idempotency", "sharing", "guest_links", "mail
 
 def features() -> list[str]:
     """``FEATURES``, and ``push`` while a relay is named: only then can the server tell a device anything (its kinds,
-    and the silent nudge ``changed`` for a device that names it in ``understands``)."""
-    return [*FEATURES, *(["push"] if geraete.relay_url() else [])]
+    and the silent nudge ``changed`` for a device that names it in ``understands``), and its widgets that what they
+    show changed (``widget_push``, module geraete 0.2.0)."""
+    return [*FEATURES, *(["push"] if geraete.relay_url() else []), *widget_push.WIDGETS.features()]
 
 
 #: The dependency of nextrans's own ``/api/app/1`` routes: the paired device and its account, or the module's
@@ -85,7 +87,7 @@ router.include_router(api.browser_router(
 ))
 router.include_router(api.app_router(
     config=geraete.CONFIG, store=geraete.store, brake=BRAKE, on_paired=_on_paired, sender=client_ip,
-    send=geraete.send, clock=geraete.clock, hello=hello,
+    send=geraete.send, clock=geraete.clock, hello=hello, widgets=widget_push.WIDGETS,
 ))
 
 

@@ -65,6 +65,7 @@ from .services import (
     post_store,
     settings_service,
     totp,
+    widget_push,
 )
 from .services.konten_store import KontenStore
 from .vendor import nexoidc, nexupdates, nexwasneu
@@ -190,6 +191,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(_sweep_forever(stop)))
         # Looks for a new version only while a paired device of an operator wants to hear of it (module updates, U24).
         tasks.append(asyncio.create_task(nexupdates.run_forever(stop)))
+        # Tells the widgets of the iPhone and iPad app that what they show changed (module geraete).
+        tasks.append(asyncio.create_task(widget_push.WIDGETS.run_forever(stop)))
     logger.info("nextrans %s started sqlite=%s", __version__, sqlite3.sqlite_version)
     with SessionLocal() as db:
         konten_setup.announce_setup(KontenStore(db))
