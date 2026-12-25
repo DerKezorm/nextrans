@@ -19,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, private
 from .config import get_settings
-from .db import SessionLocal, init_db
+from .db import SessionLocal, hold_open, init_db, let_go
 from .errors import detail
 from .guest_host import GuestHostMiddleware
 from .middleware import ForwardedProtoMiddleware, GuardMiddleware, RequestContextMiddleware, unhandled_error
@@ -163,6 +163,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     backups.warn_at_start()
     backups.apply_pending()
     _backup_before_update()
+    # One connection stays open until the server stops, or every writer makes the write-ahead log anew (``db``).
+    hold_open()
     init_db()
     # A restore that failed at this start: the operators hear it once (the log; the page says it too).
     backups.report_failed_restore()
@@ -205,6 +207,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        let_go()
         logger.info("nextrans stopped")
 
 

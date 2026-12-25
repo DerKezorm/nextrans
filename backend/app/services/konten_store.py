@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
+from ..db import note
 from ..models import (
     MEMBER,
     OPERATOR,
@@ -141,8 +142,11 @@ PICTURE_IN_THREAD = True
 class KontenStore:
     """``nexkonten.Store`` and the stores of part 2 over nextrans's tables, inside one session."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, *, only_notes: bool = False) -> None:
+        """``only_notes``: the last use of a session is left out while another writer holds the database (``db.note``),
+        for requests that only want to know who asks."""
         self.db = db
+        self.only_notes = only_notes
 
     # --- Accounts ------------------------------------------------------------------------------------------------
     def _row(self, account_id: AccountId | None) -> Account | None:
@@ -878,10 +882,18 @@ class KontenStore:
 
     def touch_session(self, uid: str, last_seen_at: datetime, expires_at: datetime) -> None:
         row = self._by_uid(uid)
-        if row is not None:
+        if row is None:
+            return
+
+        def write() -> None:
             row.last_seen_at = last_seen_at
             row.expires_at = expires_at
             self.db.flush()
+
+        if self.only_notes:
+            note(self.db, write)
+        else:
+            write()
 
     def set_stage(self, uid: str, stage: str) -> None:
         row = self._by_uid(uid)

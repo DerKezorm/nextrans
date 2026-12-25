@@ -247,17 +247,34 @@ class NextransHooks(nexsicherung.AppHooks):
 
     def apply(self, pending: Path) -> None:
         """The database (its WAL left behind would be read into the restored one) and the key. All or nothing: on a
-        failure the database and the key from before are put back."""
+        failure the database and the key from before are put back. The connection the server holds (``db.hold_open``)
+        is closed meanwhile."""
+        from .. import db
+
+        with db.released():
+            self._swap(pending)
+
+    @staticmethod
+    def _swap(pending: Path) -> None:
         settings = get_settings()
         target = settings.database_path
         key = settings.data_dir / "secret.key"
         stamp = time.time_ns()
         database_aside = target.with_name(f"{target.name}.replaced-{stamp}")
         key_aside = key.with_name(f"{key.name}.replaced-{stamp}")
+        # A server that was killed left what it wrote last in the log only: it stays with its database.
+        logs = [(target.with_name(target.name + suffix), database_aside.with_name(database_aside.name + suffix))
+                for suffix in ("-wal", "-journal")]
+        shared = target.with_name(target.name + "-shm")
+        logs_moved: list[tuple[Path, Path]] = []
         database_moved = key_moved = False
         try:
-            for suffix in ("-wal", "-shm", "-journal"):
-                target.with_name(target.name + suffix).unlink(missing_ok=True)
+            # SQLite makes this one anew.
+            shared.unlink(missing_ok=True)
+            for log, aside in logs:
+                if log.exists():
+                    os.replace(log, aside)
+                    logs_moved.append((log, aside))
             if target.exists():
                 os.replace(target, database_aside)
                 database_moved = True
@@ -272,13 +289,18 @@ class NextransHooks(nexsicherung.AppHooks):
                 private.tighten(key)
         except Exception:
             logger.exception("Restoring the backup failed, the previous state is put back")
+            # What the restored one may have written beside itself must not be read into the one from before.
             if database_moved:
+                for path in (shared, *(log for log, _aside in logs)):
+                    path.unlink(missing_ok=True)
                 os.replace(database_aside, target)
+            for log, aside in logs_moved:
+                os.replace(aside, log)
             if key_moved:
                 os.replace(key_aside, key)
             raise
-        if database_moved:
-            database_aside.unlink(missing_ok=True)
+        for aside in (database_aside, *(aside for _log, aside in logs_moved)):
+            aside.unlink(missing_ok=True)
         if key_moved:
             key_aside.unlink(missing_ok=True)
         logger.info("Backup restored")

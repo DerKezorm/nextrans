@@ -24,10 +24,10 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from ..db import SessionLocal
+from ..db import SessionLocal, note
 from ..models import Account, ApiKey
 from ..security import account_out
 from ..vendor import nexschluessel
@@ -131,10 +131,9 @@ class SchluesselStore:
             self.db.flush()
 
     def touch(self, key_id: object, when: datetime) -> None:
-        row = self.db.get(ApiKey, int(str(key_id)))
-        if row is not None:
-            row.last_used_at = when
-            self.db.flush()
+        """Only a note (``db.note``): the program reads on while another writer holds the database."""
+        note(self.db, lambda: self.db.execute(update(ApiKey).where(ApiKey.id == int(str(key_id)))
+                                              .values(last_used_at=when)))
 
     def holder(self, account_id: object) -> Holder | None:
         row = self.db.get(Account, int(str(account_id)))

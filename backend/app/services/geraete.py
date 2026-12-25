@@ -28,7 +28,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..db import SessionLocal
+from ..db import SessionLocal, note
 from ..models import OPERATOR, TOKEN_DEVICE, Account, ApiToken, AppCode, AppGoneSibling, AppPairing, WidgetPush
 from ..vendor import nexgeraete
 from ..vendor.nexgeraete import (
@@ -199,6 +199,8 @@ class GeraeteStore:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        #: The use of the device could not be noted (``touch``); lasts until the module's ``commit`` right after it.
+        self._not_noted = False
 
     # --- Devices ------------------------------------------------------------------------------------------------
 
@@ -237,6 +239,9 @@ class GeraeteStore:
         row = self._row(device_id)
         if row is None:
             raise nexgeraete.DeviceRefused("not_found")
+        if self._not_noted:
+            # The module puts down a new model or version together with the use: that waits for the next one too.
+            return device_of(row)
         for name in ("name", "model", "system", "app_version"):
             value = getattr(change, name)
             if value is not None:
@@ -269,8 +274,10 @@ class GeraeteStore:
         return [moment for moment in (_aware(found) for found in [*living, *gone]) if moment is not None]
 
     def touch(self, device_id: Any, when: datetime) -> None:
+        """Only a note (``db.note``): the device reads on while another writer holds the database."""
         if str(device_id).isdigit():
-            self.db.execute(update(ApiToken).where(ApiToken.id == int(device_id)).values(last_used_at=when))
+            self._not_noted = not note(self.db, lambda: self.db.execute(
+                update(ApiToken).where(ApiToken.id == int(device_id)).values(last_used_at=when)))
 
     def idle_devices(self, before: datetime) -> list[Device]:
         rows = self.db.scalars(select(ApiToken).where(_alive(), (
@@ -414,6 +421,7 @@ class GeraeteStore:
         return bool(settings_service.get(self.db, setting)) if setting else False
 
     def commit(self) -> None:
+        self._not_noted = False
         self.db.commit()
 
     def rollback(self) -> None:

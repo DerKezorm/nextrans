@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import logging
 import re
+import sqlite3
+import threading
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from enum import Enum
 from typing import Any
 
 from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -36,6 +40,8 @@ check_data_dir(_settings.data_dir, named=named_data_dir())
 #: How long a write waits for another one to finish. Every writer keeps its transactions short; this is the margin
 #: for a slow disk, not a wait anybody should see.
 BUSY_SECONDS = 15
+#: How long a mere note waits ("last used" of a key, a device, a session; ``note``): whoever reads must not wait for it.
+NOTE_WAIT_MS = 250
 
 # No pool with an upper bound: with the default pool the sixteenth concurrent request would block the event
 # loop waiting for a connection. Opening a SQLite connection costs a fraction of a millisecond.
@@ -92,6 +98,98 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 def get_db() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
+
+
+def database_busy(exc: BaseException) -> bool:
+    """SQLite's "database is locked" (or "busy"), however deep in the chain of causes."""
+    seen: BaseException | None = exc
+    while seen is not None:
+        if isinstance(seen, sqlite3.OperationalError) and ("locked" in str(seen) or "busy" in str(seen)):
+            return True
+        # SQLAlchemy keeps the driver's error as ``orig`` (and as the cause, when it raised it itself).
+        seen = getattr(seen, "orig", None) or seen.__cause__ or seen.__context__
+    return False
+
+
+def note(db: Session, write: Callable[[], object]) -> bool:
+    """``write`` puts down something the request does not need ("last used"), as the first write of its session. When
+    another writer holds the database it waits only a moment, then the note is left out and False comes back: the next
+    request puts it down. An ordinary write would wait ``BUSY_SECONDS`` and then fail, and with it a request that only
+    reads (25.12.2026: ``GET /api/recent`` broke off after 15 s while the disk hung)."""
+    connection = db.connection()
+    connection.exec_driver_sql(f"PRAGMA busy_timeout={NOTE_WAIT_MS}")
+    try:
+        write()
+    except OperationalError as exc:
+        if not database_busy(exc):
+            raise
+        # Gives the connection back as well; the next statement opens one with the usual wait.
+        db.rollback()
+        logger.debug("The database is busy, \"last used\" is noted next time")
+        return False
+    connection.exec_driver_sql(f"PRAGMA busy_timeout={BUSY_SECONDS * 1000}")
+    return True
+
+
+# --- One connection stays open ---------------------------------------------------------------------------------------
+#
+# Without a pool the last connection to close removes the write-ahead log, and the next writer makes it anew: SQLite
+# then waits for the disk while it holds the write lock, and on a disk that hangs every other writer gives up after
+# ``BUSY_SECONDS``. So one connection stays open while the server runs, idle and without a transaction, and the log
+# with it. It writes once itself: held open alone, the first writer would still make the log.
+
+_held: Any = None
+_held_lock = threading.Lock()
+
+
+def held_open() -> bool:
+    return _held is not None
+
+
+def hold_open() -> None:
+    """Opens the connection that stays (``main.lifespan``) and writes once through it. Without it the server works as
+    before, only slower on a slow disk: a failure is logged, never raised."""
+    global _held
+    with _held_lock:
+        if _held is not None:
+            return
+        raw: Any = None
+        try:
+            raw = engine.raw_connection()
+            cursor = raw.cursor()
+            # The app does not use this number; writing the same one again changes nothing but makes the log. No
+            # transaction stays open: a PRAGMA is its own.
+            version = int(cursor.execute("PRAGMA user_version").fetchone()[0])
+            cursor.execute(f"PRAGMA user_version={version}")
+            cursor.close()
+        except (sqlite3.Error, SQLAlchemyError) as exc:
+            logger.warning("The database could not be held open: %s", exc.__class__.__name__)
+            if raw is not None:
+                raw.close()
+            return
+        _held = raw
+
+
+def let_go() -> None:
+    """Closes it; as the last connection it takes the log into the database."""
+    global _held
+    with _held_lock:
+        raw, _held = _held, None
+        if raw is not None:
+            raw.close()
+
+
+@contextmanager
+def released() -> Iterator[None]:
+    """Nothing is held inside, for swapping the file of the database (a restore). Afterwards the connection stands
+    again if it did before, on whatever file lies there then, also when the swap failed."""
+    held = held_open()
+    let_go()
+    try:
+        yield
+    finally:
+        if held:
+            hold_open()
 
 
 def init_db() -> None:

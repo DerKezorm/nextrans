@@ -147,7 +147,8 @@ def session_account(db: Session, token: str | None) -> Account | None:
         db.delete(row)
         db.commit()
         return None
-    session = sessions.current(KontenStore(db), token)
+    # Its last use is only a note (``db.note``): an open page reads on while another writer holds the database.
+    session = sessions.current(KontenStore(db, only_notes=True), token)
     if session is None or session.kind != model2.KIND_BROWSER:
         if db.dirty:
             db.commit()

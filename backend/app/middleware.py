@@ -6,7 +6,6 @@ import json
 import logging
 import re
 import secrets
-import sqlite3
 import time
 from collections.abc import Callable
 from typing import Any
@@ -15,27 +14,18 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from . import acting
+from .db import database_busy
 from .services import logs
 
 logger = logging.getLogger("nextrans.api")
 
 
-def _database_busy(exc: BaseException) -> bool:
-    """SQLite's "database is locked" (or "busy"), however deep in the chain of causes."""
-    seen: BaseException | None = exc
-    while seen is not None:
-        if isinstance(seen, sqlite3.OperationalError) and ("locked" in str(seen) or "busy" in str(seen)):
-            return True
-        # SQLAlchemy keeps the driver's error as ``orig`` (and as the cause, when it raised it itself).
-        seen = getattr(seen, "orig", None) or seen.__cause__ or seen.__context__
-    return False
-
-
 #: Paths whose calls explain nothing but fill the log.
 QUIET_PATHS = ("/api/health", "/api/logs")
 SLOW_MS = 3000
-#: What takes long by nature: backups grow with the accounts and drawers, an upload with its file.
-SLOW_EXPECTED = ("/api/server/storage/backups", "/api/uploads", "/api/downloads")
+#: What takes long by nature: backups grow with the accounts and drawers, an upload with its file, and the stream of
+#: changes (``routers/live.py``) lasts as long as a page listens.
+SLOW_EXPECTED = ("/api/server/storage/backups", "/api/uploads", "/api/downloads", "/api/live")
 
 #: The interface sets inline styles, hence 'unsafe-inline' for styles only. Scripts stay strict.
 #: ``blob:`` for images: a profile picture is shown before it is uploaded.
@@ -295,7 +285,7 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
                                 "request_id": request_id}},
             headers={"X-Request-Id": request_id},
         )
-    if _database_busy(exc):
+    if database_busy(exc):
         # The database stayed busy past the wait (SQLite's busy timeout): a moment later it works. The browser gets
         # something to say and to retry instead of "went wrong".
         return JSONResponse(
