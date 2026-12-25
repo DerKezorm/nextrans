@@ -187,6 +187,19 @@ def _end_restored_sessions(database: Path) -> None:
         connection.close()
 
 
+def _restore_key(source: Path, key: Path) -> None:
+    """The server's key from the backup, if it brought one; the one from before stays when that fails."""
+    if not source.is_file():
+        return
+    fresh = key.with_name(f"{key.name}.restored-{time.time_ns()}")
+    try:
+        private.new_file(fresh)
+        shutil.copyfile(source, fresh)
+        os.replace(fresh, key)
+    finally:
+        fresh.unlink(missing_ok=True)
+
+
 class NextransHooks(nexsicherung.AppHooks):
     # --- What goes in
 
@@ -246,63 +259,21 @@ class NextransHooks(nexsicherung.AppHooks):
                 (pending / "secret.key").write_bytes(tools.read_small(archive, SECRET_ENTRY, limit=4096))
 
     def apply(self, pending: Path) -> None:
-        """The database (its WAL left behind would be read into the restored one) and the key. All or nothing: on a
-        failure the database and the key from before are put back. The connection the server holds (``db.hold_open``)
-        is closed meanwhile."""
+        """The database and the key. All or nothing: on a failure the database (with its log) and the key from before
+        are put back. The connection the server holds is closed meanwhile (``held_database``)."""
         from .. import db
 
-        with db.released():
-            self._swap(pending)
-
-    @staticmethod
-    def _swap(pending: Path) -> None:
         settings = get_settings()
         target = settings.database_path
-        key = settings.data_dir / "secret.key"
-        stamp = time.time_ns()
-        database_aside = target.with_name(f"{target.name}.replaced-{stamp}")
-        key_aside = key.with_name(f"{key.name}.replaced-{stamp}")
-        # A server that was killed left what it wrote last in the log only: it stays with its database.
-        logs = [(target.with_name(target.name + suffix), database_aside.with_name(database_aside.name + suffix))
-                for suffix in ("-wal", "-journal")]
-        shared = target.with_name(target.name + "-shm")
-        logs_moved: list[tuple[Path, Path]] = []
-        database_moved = key_moved = False
         try:
-            # SQLite makes this one anew.
-            shared.unlink(missing_ok=True)
-            for log, aside in logs:
-                if log.exists():
-                    os.replace(log, aside)
-                    logs_moved.append((log, aside))
-            if target.exists():
-                os.replace(target, database_aside)
-                database_moved = True
-            shutil.copyfile(pending / "nextrans.db", target)
-            _end_restored_sessions(target)
-            after_restore(target)
-            if (pending / "secret.key").is_file():
-                if key.exists():
-                    os.replace(key, key_aside)
-                    key_moved = True
-                shutil.copyfile(pending / "secret.key", key)
-                private.tighten(key)
+            with db.held.swapped(target):
+                shutil.copyfile(pending / "nextrans.db", target)
+                _end_restored_sessions(target)
+                after_restore(target)
+                _restore_key(pending / "secret.key", settings.data_dir / "secret.key")
         except Exception:
-            logger.exception("Restoring the backup failed, the previous state is put back")
-            # What the restored one may have written beside itself must not be read into the one from before.
-            if database_moved:
-                for path in (shared, *(log for log, _aside in logs)):
-                    path.unlink(missing_ok=True)
-                os.replace(database_aside, target)
-            for log, aside in logs_moved:
-                os.replace(aside, log)
-            if key_moved:
-                os.replace(key_aside, key)
+            logger.exception("Restoring the backup failed, the previous state was put back")
             raise
-        for aside in (database_aside, *(aside for _log, aside in logs_moved)):
-            aside.unlink(missing_ok=True)
-        if key_moved:
-            key_aside.unlink(missing_ok=True)
         logger.info("Backup restored")
 
     # --- The schedule, under nextrans's own keys

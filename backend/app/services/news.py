@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from ..db import note
 from ..models import Account, utcnow
 from ..models_drawers import FILE, FOLDER, Drawer, DrawerBundle, DrawerShare, Entry, Unseen
 from ..security import account_out
@@ -82,14 +83,18 @@ def file_in(db: Session, entry: Entry) -> None:
 
 
 def seen(db: Session, account_id: int, entry_ids: Iterable[int]) -> None:
-    """The account saw these files (downloaded them, alone or in a ZIP): no longer new for it, on every page of it."""
+    """The account saw these files (downloaded them, alone or in a ZIP): no longer new for it, on every page of it.
+    Only a note (``db.note``): while another writer holds the database the file opens all the same and stays new until
+    the next time. When none of them is new, nothing is written at all."""
     ids = list(set(entry_ids))
     if not ids:
         return
-    gone = db.execute(delete(Unseen).where(Unseen.account_id == account_id, Unseen.entry_id.in_(ids))).rowcount
-    if gone:
+    mine = (Unseen.account_id == account_id, Unseen.entry_id.in_(ids))
+    if db.scalar(select(Unseen.entry_id).where(*mine).limit(1)) is None:
+        return
+    if note(db, lambda: db.execute(delete(Unseen).where(*mine))):
         live.touch_accounts(db, {account_id})
-    db.commit()
+        db.commit()
 
 
 def all_seen(db: Session, account_id: int, drawer_id: int) -> None:

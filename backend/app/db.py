@@ -11,15 +11,13 @@ from __future__ import annotations
 import logging
 import re
 import sqlite3
-import threading
 import unicodedata
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from enum import Enum
 from typing import Any
 
 from sqlalchemy import create_engine, event, inspect, text
-from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -29,6 +27,7 @@ from . import (
     models_drawers,  # the drawers, TRANS-2 and on
 )
 from .config import get_settings
+from .held_database import HeldDatabase
 from .models import Base
 from .services.storage import check_data_dir, named_data_dir
 
@@ -131,65 +130,9 @@ def note(db: Session, write: Callable[[], object]) -> bool:
     return True
 
 
-# --- One connection stays open ---------------------------------------------------------------------------------------
-#
-# Without a pool the last connection to close removes the write-ahead log, and the next writer makes it anew: SQLite
-# then waits for the disk while it holds the write lock, and on a disk that hangs every other writer gives up after
-# ``BUSY_SECONDS``. So one connection stays open while the server runs, idle and without a transaction, and the log
-# with it. It writes once itself: held open alone, the first writer would still make the log.
-
-_held: Any = None
-_held_lock = threading.Lock()
-
-
-def held_open() -> bool:
-    return _held is not None
-
-
-def hold_open() -> None:
-    """Opens the connection that stays (``main.lifespan``) and writes once through it. Without it the server works as
-    before, only slower on a slow disk: a failure is logged, never raised."""
-    global _held
-    with _held_lock:
-        if _held is not None:
-            return
-        raw: Any = None
-        try:
-            raw = engine.raw_connection()
-            cursor = raw.cursor()
-            # The app does not use this number; writing the same one again changes nothing but makes the log. No
-            # transaction stays open: a PRAGMA is its own.
-            version = int(cursor.execute("PRAGMA user_version").fetchone()[0])
-            cursor.execute(f"PRAGMA user_version={version}")
-            cursor.close()
-        except (sqlite3.Error, SQLAlchemyError) as exc:
-            logger.warning("The database could not be held open: %s", exc.__class__.__name__)
-            if raw is not None:
-                raw.close()
-            return
-        _held = raw
-
-
-def let_go() -> None:
-    """Closes it; as the last connection it takes the log into the database."""
-    global _held
-    with _held_lock:
-        raw, _held = _held, None
-        if raw is not None:
-            raw.close()
-
-
-@contextmanager
-def released() -> Iterator[None]:
-    """Nothing is held inside, for swapping the file of the database (a restore). Afterwards the connection stands
-    again if it did before, on whatever file lies there then, also when the swap failed."""
-    held = held_open()
-    let_go()
-    try:
-        yield
-    finally:
-        if held:
-            hold_open()
+#: One connection stays open while the server runs (``main.lifespan``), or every writer makes the write-ahead log anew
+#: and waits for the disk with the lock.
+held = HeldDatabase(engine, _settings.database_path)
 
 
 def init_db() -> None:

@@ -5,28 +5,29 @@ still swaps the file safely. The stream of changes is no slow request."""
 from __future__ import annotations
 
 import logging
-import shutil
 import sqlite3
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from conftest import new_client, pair_device
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
 
 from app import db as db_module
 from app import middleware
 from app.config import get_settings
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.main import app
 from app.models import Account, ApiKey, ApiToken, AuthSession, Setting, utcnow
-from app.services import backup_hooks
+from app.services import backup_hooks, backups
+from app.vendor.nexsicherung import restore
+
+from .conftest import PASSWORD, make_account, new_client, pair_device
+from .drawer_helpers import make_drawer, put_in
 
 #: Well below the wait of an ordinary write (``db.BUSY_SECONDS``), with room for a busy machine.
 SOON = 5.0
@@ -97,6 +98,30 @@ def test_a_browser_reads_while_another_writer_holds_the_database(client: TestCli
         soon(client, "/api/drawers")
 
 
+def test_a_file_opens_and_downloads_while_another_writer_holds_the_database(client: TestClient,
+                                                                            operator: Account) -> None:
+    """That a file is no longer new is a note as well: it stays new until it is opened again."""
+    drawer = make_drawer(client)["id"]
+    ben = make_account("ben")
+    assert client.put(f"/api/sharing/drawer/{drawer}/people/{ben.id}", json={"level": "edit"},
+                      headers={"X-Nextrans-Share-Mail": "off"}).status_code == 200
+    with new_client(ben) as ben_page:
+        file = put_in(ben_page, drawer, "Liste.txt", b"1234")
+
+        def new() -> int:
+            return client.get(f"/api/drawers/{drawer}").json()["new"]
+
+        for path in (f"/api/downloads/entries/{file}", f"/api/previews/entries/{file}",
+                     f"/api/downloads/drawers/{drawer}/zip"):
+            with locked():
+                soon(client, path)
+                # For the one who put it in nothing was new in the first place.
+                soon(ben_page, path)
+            assert new() == 1
+        soon(client, f"/api/downloads/entries/{file}")
+        assert new() == 0
+
+
 def test_a_note_waits_only_a_moment_and_a_real_write_as_long_as_before(operator: Account) -> None:
     def wait(db: Any) -> int:
         return db.execute(text("PRAGMA busy_timeout")).scalar()
@@ -117,7 +142,7 @@ def test_a_note_that_fails_for_another_reason_is_no_busy_database(operator: Acco
         db_module.note(db, lambda: db.execute(text("UPDATE nothing_here SET x = 1")))
 
 
-# --- One connection stays open -------------------------------------------------------------------------------------
+# --- One connection stays open (``test_held_database.py`` has the rest) --------------------------------------------
 
 
 def wal() -> Path:
@@ -127,141 +152,51 @@ def wal() -> Path:
 
 def test_the_log_stays_while_the_server_runs_and_goes_when_it_stops() -> None:
     with TestClient(app):
+        assert db_module.held.is_open is True
         assert wal().stat().st_size > 0, "made at the start, not by the first writer"
-        with SessionLocal() as db:
-            db.scalar(select(Setting.key))
         inode = wal().stat().st_ino
         for number in range(3):
             with SessionLocal() as db:
                 db.merge(Setting(key="probe", value=str(number)))
                 db.commit()
         assert wal().stat().st_ino == inode, "every writer used the same log"
-        # Nothing of it stays open: anybody may write.
-        with locked():
-            pass
-    assert not wal().exists()
+    assert db_module.held.is_open is False and not wal().exists()
 
 
-def test_the_first_write_goes_through_the_connection_that_stays(tmp_path: Path) -> None:
-    """Held open alone is not enough: the first writer would still make the log and wait for the disk with the lock."""
-    db_module.hold_open()
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_restore_while_the_database_is_held(client: TestClient, operator: Account, monkeypatch: pytest.MonkeyPatch,
+                                              fails: bool) -> None:
+    """The whole way: a backup, a change after it, the staged restore. Restored, the change is gone; failed, it is
+    there, and so is the key of the server."""
+    key = get_settings().data_dir / "secret.key"
+    key.write_text("the key of the backup", encoding="utf-8")
     try:
-        assert wal().stat().st_size > 0
-        assert db_module.held_open() is True
-        db_module.hold_open()
+        name = backups.create().name
+        key.write_text("a key made later", encoding="utf-8")
+        with SessionLocal() as db:
+            db.merge(Setting(key="probe", value="after the backup"))
+            db.commit()
+        monkeypatch.setattr(restore, "restart_soon", lambda: None)
+        answer = client.post(f"/api/server/storage/backups/{name}/restore", json={"password": PASSWORD})
+        assert answer.status_code == 202, answer.text
+        held: list[bool] = []
+
+        def step(_database: Path) -> None:
+            held.append(db_module.held.is_open)
+            if fails:
+                raise RuntimeError("a step after the restore fails")
+
+        monkeypatch.setattr(backup_hooks, "after_restore", step)
+        assert backups.apply_pending() is not fails
+        assert held == [False] and db_module.held.is_open is True
+        with SessionLocal() as db:
+            assert db.scalar(select(Setting.value).where(Setting.key == "probe")) == (
+                "after the backup" if fails else None)
+        assert key.read_text(encoding="utf-8") == ("a key made later" if fails else "the key of the backup")
+        assert not [path.name for path in get_settings().data_dir.iterdir()
+                    if ".replaced-" in path.name or ".restored-" in path.name]
     finally:
-        db_module.let_go()
-    assert db_module.held_open() is False and not wal().exists()
-
-
-def test_a_connection_that_cannot_be_held_does_not_keep_the_server_from_starting(
-        monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
-    def refuse() -> None:
-        raise sqlite3.OperationalError("database is locked")
-
-    monkeypatch.setattr(engine, "raw_connection", refuse)
-    with caplog.at_level(logging.WARNING):
-        db_module.hold_open()
-    assert db_module.held_open() is False
-    assert "could not be held open" in caplog.text
-
-
-# --- A restore -----------------------------------------------------------------------------------------------------
-
-
-@pytest.fixture
-def own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
-    """A data folder of its own with a database the server holds open, and a backup that waits to be restored."""
-    data = tmp_path / "data"
-    (data / "files").mkdir(parents=True)
-    settings = SimpleNamespace(database_path=data / "nextrans.db", data_dir=data, files_dir=data / "files")
-    monkeypatch.setattr(backup_hooks, "get_settings", lambda: settings)
-    fresh = db_module.create_engine(f"sqlite:///{settings.database_path}", poolclass=db_module.NullPool,
-                                    connect_args={"check_same_thread": False})
-    db_module.event.listen(fresh, "connect", db_module._pragmas)
-    monkeypatch.setattr(db_module, "engine", fresh)
-    with fresh.begin() as connection:
-        connection.execute(text("CREATE TABLE notes (word TEXT)"))
-        connection.execute(text("INSERT INTO notes VALUES ('before')"))
-    pending = tmp_path / "pending"
-    pending.mkdir()
-    with sqlite3.connect(pending / "nextrans.db") as backup:
-        backup.execute("CREATE TABLE notes (word TEXT)")
-        backup.execute("INSERT INTO notes VALUES ('restored')")
-    backup.close()
-    db_module.hold_open()
-    yield SimpleNamespace(data=data, pending=pending, database=settings.database_path)
-    db_module.let_go()
-
-
-def words() -> list[str]:
-    with db_module.engine.connect() as connection:
-        return list(connection.execute(text("SELECT word FROM notes ORDER BY rowid")).scalars())
-
-
-def write(word: str) -> None:
-    with db_module.engine.begin() as connection:
-        connection.execute(text("INSERT INTO notes VALUES (:word)"), {"word": word})
-
-
-def leftovers(own: SimpleNamespace) -> list[str]:
-    return sorted(path.name for path in own.data.iterdir() if "replaced" in path.name)
-
-
-def test_a_restore_lets_go_of_the_database_and_holds_the_new_one(own: SimpleNamespace,
-                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
-    held: list[bool] = []
-    monkeypatch.setattr(backup_hooks, "after_restore", lambda _database: held.append(db_module.held_open()))
-    backup_hooks.NextransHooks().apply(own.pending)
-    assert held == [False], "nothing is held while the file is swapped"
-    assert db_module.held_open() is True
-    write("after")
-    assert words() == ["restored", "after"]
-    # What was written went into the new file, not into the one that is gone.
-    with sqlite3.connect(own.database) as other:
-        assert other.execute("SELECT count(*) FROM notes").fetchone()[0] == 2
-    other.close()
-    assert leftovers(own) == []
-
-
-def fail(_database: Path) -> None:
-    raise RuntimeError("a step after the restore fails")
-
-
-def test_a_restore_that_fails_puts_the_database_back_and_holds_it_again(own: SimpleNamespace,
-                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
-    write("the last one")
-    monkeypatch.setattr(backup_hooks, "after_restore", fail)
-    with pytest.raises(RuntimeError):
-        backup_hooks.NextransHooks().apply(own.pending)
-    assert db_module.held_open() is True
-    write("after")
-    assert words() == ["before", "the last one", "after"]
-    assert leftovers(own) == []
-
-
-@pytest.mark.parametrize("fails", [True, False])
-def test_what_a_killed_server_left_in_the_log_survives_a_restore_that_fails(
-        own: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, fails: bool) -> None:
-    """The restart for a restore ends the process hard when a page still listens; then the log holds what was written
-    last. Put back without it, the database had lost that. A restore that works must not read it into the new one."""
-    write("only in the log")
-    killed = {suffix: own.data / f"kept{suffix}" for suffix in ("", "-wal")}
-    for suffix, kept in killed.items():
-        shutil.copyfile(own.database.with_name(own.database.name + suffix), kept)
-    db_module.let_go()
-    for suffix, kept in killed.items():
-        shutil.move(kept, own.database.with_name(own.database.name + suffix))
-    if fails:
-        monkeypatch.setattr(backup_hooks, "after_restore", fail)
-        with pytest.raises(RuntimeError):
-            backup_hooks.NextransHooks().apply(own.pending)
-        assert words() == ["before", "only in the log"]
-    else:
-        backup_hooks.NextransHooks().apply(own.pending)
-        assert words() == ["restored"]
-    assert db_module.held_open() is False, "it was not held before (the start applies first)"
-    assert leftovers(own) == []
+        key.unlink(missing_ok=True)
 
 
 # --- The log of slow requests --------------------------------------------------------------------------------------
