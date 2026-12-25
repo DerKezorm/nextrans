@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
@@ -431,6 +432,9 @@ class IdempotentAnswer(Base):
     #: What it made: the drawer's or folder's id, the upload's id; ``entry`` once an upload became an entry.
     target: Mapped[str] = mapped_column(String(64), default="")
     entry: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Bytes of an upload that arrived: its ``HEAD`` says "all there" with them, also after the file was deleted. None
+    #: before it arrived, and in a row of before 0.2.1.
+    length: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, index=True)
 
 

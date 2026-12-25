@@ -170,12 +170,14 @@ def finish(db: Session, row: Upload, *, checked: bool = False, **fields: object)
     of the entry (a mailbox's guest, TRANS-11); ``checked``: the caller checked the target itself."""
     if not checked:
         check_target(db, row)
+    by_guest = db.get(MailboxUpload, row.id) is not None
     blob = blobs.new_id()
     os.replace(part_of(row.id), blobs.place(blob))
     entry = entries.insert(db, Entry(drawer_id=row.drawer_id, parent_id=row.folder_id, kind=FILE, name=row.name,
                                      size=row.length, blob=blob, **{"added_by": row.account_id, **fields}))
     db.execute(delete(Upload).where(Upload.id == row.id))
-    idempotency.upload_finished(db, row.id, entry.id)
+    if not by_guest:
+        idempotency.upload_finished(db, row.account_id, row.id, entry.id, row.length)
     db.commit()
     storage.forget_footprint()
     logger.info("File put in drawer=%s size=%s", row.drawer_id, row.length)

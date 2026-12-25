@@ -4,6 +4,9 @@ same account within ``KEEP`` (a retry after a lost answer, a background upload s
 never a second drawer and never a file " (2)". The same key with another request (another drawer, another length) is
 refused with ``idempotency_key_reused``. Without the header nothing changes.
 
+An upload that arrived is remembered as long, with or without a key (``upload_finished``): whoever missed the last
+answer asks with ``HEAD`` and hears "all there" (``arrived``), never "not found", which would send the file again.
+
 One process serves nextrans, so a lock of the process holds two requests with the same key apart: the second waits
 for the first and then finds its answer. The rows go with the hourly cleanup round after ``KEEP``.
 """
@@ -27,6 +30,7 @@ from sqlalchemy.orm import Session
 from ..db import SessionLocal
 from ..errors import error
 from ..models import IdempotentAnswer, utcnow
+from ..models_drawers import Entry
 from . import cleanup
 
 HEADER = "Idempotency-Key"
@@ -117,10 +121,33 @@ def remember(db: Session, account_id: int, key: str, kind: str, request: str, ta
         db.rollback()
 
 
-def upload_finished(db: Session, upload_id: str, entry_id: int) -> None:
-    """An upload became an entry: a retry of its creation answers "all there" with the entry."""
-    db.execute(update(IdempotentAnswer).where(IdempotentAnswer.kind == UPLOAD, IdempotentAnswer.target == upload_id)
-               .values(entry=entry_id))
+def upload_finished(db: Session, account_id: int, upload_id: str, entry_id: int, length: int) -> None:
+    """An upload became an entry: a retry of its creation and the question how far it came answer "all there" with the
+    entry, for ``KEEP`` from now on. One started without a key (the browser's) gets a row of its own; its key holds a
+    dot, which no key of a request may (``_KEY``)."""
+    known = db.execute(update(IdempotentAnswer)
+                       .where(IdempotentAnswer.kind == UPLOAD, IdempotentAnswer.target == upload_id)
+                       .values(entry=entry_id, length=length, created_at=utcnow()))
+    if not known.rowcount:
+        db.add(IdempotentAnswer(account_id=account_id, key=f"arrived.{upload_id}", kind=UPLOAD, request="",
+                                target=upload_id, entry=entry_id, length=length))
+
+
+def arrived(db: Session, account_id: int, upload_id: str) -> tuple[int, int] | None:
+    """The entry an upload of the account became within ``KEEP`` and its bytes, also when the entry was deleted since;
+    None for any other upload."""
+    row = db.scalar(select(IdempotentAnswer).where(
+        IdempotentAnswer.account_id == account_id, IdempotentAnswer.kind == UPLOAD,
+        IdempotentAnswer.target == upload_id, IdempotentAnswer.entry.is_not(None),
+        IdempotentAnswer.created_at >= utcnow() - KEEP))
+    if row is None or row.entry is None:
+        return None
+    length = row.length
+    if length is None:
+        # A row of before the column: the entry knows, while it is there.
+        entry = db.get(Entry, row.entry)
+        length = entry.size if entry is not None else None
+    return None if length is None else (row.entry, length)
 
 
 def sweep() -> None:

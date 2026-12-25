@@ -116,7 +116,14 @@ def create(request: Request, account: Account) -> Response:
 
 @router.head("/{upload_id}", summary="How far a file came (tus)")
 def offset(upload_id: str, account: Account) -> Response:
+    """An upload that arrived answers "all there" with its entry for seven days, also when the file was deleted since:
+    a 404 would make the app or the browser that missed the last answer send the whole file again."""
     with SessionLocal() as db:
+        there = idempotency.arrived(db, account.id, upload_id)
+        if there is not None:
+            entry, length = there
+            return Response(status_code=200, headers={**TUS_HEADERS, "Upload-Offset": str(length),
+                                                      "Upload-Length": str(length), "Nextrans-Entry": str(entry)})
         row = uploads.own(db, upload_id, account.id)
         uploads.check_target(db, row)
         length = row.length
@@ -136,6 +143,10 @@ async def append(upload_id: str, request: Request, account: Account) -> Response
     if refused is not None:
         return refused
     start = whole(request.headers.get("upload-offset"), "Upload-Offset")
+    with SessionLocal() as db:
+        there = idempotency.arrived(db, account.id, upload_id)
+    if there is not None:
+        return mismatch(there[1])
     lock = busy_lock(upload_id)
     if lock is None:
         return locked()
@@ -176,6 +187,12 @@ def locked() -> Response:
                         content={"detail": detail("busy", "The server is busy. Try again in a moment.")})
 
 
+def mismatch(at: int) -> Response:
+    """The piece does not begin where the upload stands (``at``)."""
+    return JSONResponse(status_code=409, headers={**TUS_HEADERS, "Upload-Offset": str(at)},
+                        content={"detail": detail("offset_mismatch", "The upload is elsewhere.", offset=at)})
+
+
 async def stream_in(upload_id: str, request: Request, start: int, *, check: Callable[[Session], Upload],
                     finish: Callable[[], int]) -> Response:
     """The next bytes of an upload to its part file (also a mailbox's, TRANS-11): ``check`` finds the upload and
@@ -188,8 +205,7 @@ async def stream_in(upload_id: str, request: Request, start: int, *, check: Call
         length = row.length
     at = uploads.offset_of(upload_id)
     if start != at:
-        return JSONResponse(status_code=409, headers={**TUS_HEADERS, "Upload-Offset": str(at)},
-                            content={"detail": detail("offset_mismatch", "The upload is elsewhere.", offset=at)})
+        return mismatch(at)
     part = uploads.part_of(upload_id)
     handle = await asyncio.to_thread(open, part, "ab")
     buffer = bytearray()

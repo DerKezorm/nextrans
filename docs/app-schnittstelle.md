@@ -12,7 +12,7 @@ Everything is JSON over HTTPS unless noted. Times are ISO 8601 in UTC, and sizes
 1. **Find the server.** `GET /api/app/1/hello` needs no key.
 
    ```json
-   {"app": "nextrans", "api": 1, "min_api": 1, "version": "0.2.0", "sign_in": ["password", "oidc"],
+   {"app": "nextrans", "api": 1, "min_api": 1, "version": "0.2.1", "sign_in": ["password", "oidc"],
     "features": ["drawers", "uploads", "idempotency", "sharing", "guest_links", "mailbox", "previews", "live",
                  "recent", "changes", "guest_link_ensure", "device_locale", "preview_ticket", "push",
                  "widget_push"],
@@ -178,6 +178,10 @@ Content-Type: application/offset+octet-stream
   - it gets the same `Location` and the current `Upload-Offset`;
   - if the file already arrived, it gets `Location: /api/uploads/done` and `Nextrans-Entry`;
   - if the upload was given up, a new one starts.
+- An upload that arrived keeps answering for 7 days, also if the file was deleted since: `HEAD` returns
+  `Upload-Offset` equal to `Upload-Length` and `Nextrans-Entry`, a `PATCH` gets the `409` with that offset. The file
+  is there (or was); never send it again. A `404` means the upload is unknown: start again **under the same
+  `Idempotency-Key`**.
 - `DELETE /api/uploads/{id}` gives an upload up.
 
 ### Errors

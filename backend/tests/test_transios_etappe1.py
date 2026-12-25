@@ -268,6 +268,64 @@ def test_srv10_the_same_key_gives_the_same_upload_and_after_it_arrived_its_entry
     assert names == ["a.jpg"]
 
 
+@pytest.mark.parametrize("deleted", [False, True])
+def test_srv8_an_upload_that_arrived_answers_all_there_and_never_comes_twice(phone: TestClient, deleted: bool) -> None:
+    """The share sheet hands a file to iOS and never hears that it arrived; the app asks with HEAD. A 404 there made
+    it send the file again, also one deleted meanwhile (25.12.2026)."""
+    drawer = phone.post("/api/drawers", json={"name": "Fotos", "expires_at": later(5)}).json()
+    headers = {**TUS, "Upload-Length": "6", "Idempotency-Key": str(uuid.uuid4()),
+               "Upload-Metadata": metadata(drawer=drawer["id"], name="a.jpg")}
+    location = phone.post("/api/uploads", headers=headers).headers["Location"]
+    entry = send(phone, location, b"abcdef").headers["Nextrans-Entry"]
+    if deleted:
+        assert phone.post(f"/api/drawers/{drawer['id']}/entries/delete",
+                          json={"ids": [int(entry)]}).json() == {"deleted": 1}
+    asked = phone.head(location, headers=TUS)
+    assert asked.status_code == 200
+    assert (asked.headers["Upload-Offset"], asked.headers["Upload-Length"]) == ("6", "6")
+    assert asked.headers["Nextrans-Entry"] == entry
+    # The last piece once more (its answer was lost): where the upload stands, nothing changes.
+    again = send(phone, location, b"abcdef")
+    assert again.status_code == 409 and again.headers["Upload-Offset"] == "6" and _code(again) == "offset_mismatch"
+    names = [row["name"] for row in phone.get(f"/api/drawers/{drawer['id']}").json()["entries"]]
+    assert names == ([] if deleted else ["a.jpg"])
+
+
+def test_srv8_a_browsers_upload_without_a_key_answers_all_there_too(client: TestClient, operator: Account) -> None:
+    location = start_upload(client, make_drawer(client)["id"], "a.txt", 3).headers["Location"]
+    entry = send(client, location, b"abc").headers["Nextrans-Entry"]
+    asked = client.head(location, headers=TUS)
+    assert asked.status_code == 200 and asked.headers["Nextrans-Entry"] == entry
+    assert asked.headers["Upload-Offset"] == asked.headers["Upload-Length"] == "3"
+    clock.shift(timedelta(days=7, hours=1))
+    assert client.head(location, headers=TUS).status_code == 404
+
+
+def test_srv8_an_upload_that_arrived_before_the_update_answers_while_its_file_is_there(phone: TestClient) -> None:
+    drawer = phone.post("/api/drawers", json={"name": "Fotos", "expires_at": later(5)}).json()
+    headers = {**TUS, "Upload-Length": "3", "Idempotency-Key": str(uuid.uuid4()),
+               "Upload-Metadata": metadata(drawer=drawer["id"], name="a.jpg")}
+    location = phone.post("/api/uploads", headers=headers).headers["Location"]
+    entry = send(phone, location, b"abc").headers["Nextrans-Entry"]
+    with SessionLocal() as db:
+        db.scalars(select(IdempotentAnswer).where(IdempotentAnswer.entry == int(entry))).one().length = None
+        db.commit()
+    assert phone.head(location, headers=TUS).headers["Upload-Offset"] == "3"
+    phone.post(f"/api/drawers/{drawer['id']}/entries/delete", json={"ids": [int(entry)]})
+    assert phone.head(location, headers=TUS).status_code == 404
+
+
+def test_srv8_an_upload_that_arrived_is_told_only_to_its_account(client: TestClient, operator: Account,
+                                                                phone: TestClient) -> None:
+    drawer = phone.post("/api/drawers", json={"name": "Fotos", "expires_at": later(5)}).json()
+    headers = {**TUS, "Upload-Length": "1", "Idempotency-Key": str(uuid.uuid4()),
+               "Upload-Metadata": metadata(drawer=drawer["id"], name="a.jpg")}
+    location = phone.post("/api/uploads", headers=headers).headers["Location"]
+    assert send(phone, location, b"a").status_code == 204
+    assert client.head(location, headers=TUS).status_code == 404
+    assert send(client, location, b"a").status_code == 404
+
+
 def test_srv10_ec11_an_upload_given_up_starts_anew_under_the_same_key(phone: TestClient) -> None:
     drawer = phone.post("/api/drawers", json={"name": "Fotos", "expires_at": later(30)}).json()
     key = str(uuid.uuid4())
