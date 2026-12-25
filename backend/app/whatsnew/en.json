@@ -1,4 +1,18 @@
 {
+  "0.2.2": {
+    "lead": "nextrans stays reachable even while the disk of the server hangs.",
+    "sections": [
+      {
+        "title": "Fewer failures on slow disks",
+        "where": "Everywhere",
+        "body": "While the disk of the server was busy, even opening a drawer or a file could end in an error after 15 seconds, in the browser, in the app and in programs with an API key. The server now waits for the disk far less often, and what it only notes in passing holds nobody up any more."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "When restoring a backup fails, what was changed right before it is kept as well."
+    ]
+  },
   "0.2.1": {
     "lead": "Files shared from the app for iPhone and iPad now arrive only once.",
     "sections": [

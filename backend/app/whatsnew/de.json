@@ -1,4 +1,18 @@
 {
+  "0.2.2": {
+    "lead": "nextrans bleibt erreichbar, auch wenn die Festplatte des Servers gerade hängt.",
+    "sections": [
+      {
+        "title": "Weniger Abbrüche auf langsamen Festplatten",
+        "where": "Überall",
+        "body": "War die Festplatte des Servers beschäftigt, konnte schon das Öffnen einer Schublade oder einer Datei nach 15 Sekunden mit einem Fehler enden, im Browser, in der App und in Programmen mit einem API-Schlüssel. Jetzt wartet der Server dabei viel seltener auf die Festplatte, und was er nur nebenbei vermerkt, hält niemanden mehr auf."
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Scheitert das Einspielen einer Sicherung, bleibt auch das erhalten, was unmittelbar davor geändert wurde."
+    ]
+  },
   "0.2.1": {
     "lead": "Geteilte Dateien aus der App für iPhone und iPad kommen nur noch einmal an.",
     "sections": [
