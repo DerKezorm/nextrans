@@ -1,4 +1,16 @@
 {
+  "0.2.1": {
+    "lead": "Files shared from the app for iPhone and iPad now arrive only once.",
+    "sections": [
+      {
+        "title": "No more duplicate files",
+        "where": "App for iPhone and iPad › Share",
+        "body": "What had already arrived through the share sheet could be uploaded again with the next sharing, even if you had deleted it meanwhile. The server now tells the app that the file was there, and it is not sent again. This works with the app you already have. The same goes for the browser when the connection breaks at the very end of an upload."
+      }
+    ],
+    "smallTitle": "",
+    "small": []
+  },
   "0.2.0": {
     "lead": "The widgets of the app for iPhone and iPad now stay up to date without opening the app.",
     "sections": [

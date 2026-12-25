@@ -1,4 +1,16 @@
 {
+  "0.2.1": {
+    "lead": "Geteilte Dateien aus der App für iPhone und iPad kommen nur noch einmal an.",
+    "sections": [
+      {
+        "title": "Keine doppelten Dateien mehr",
+        "where": "App für iPhone und iPad › Teilen",
+        "body": "Was über das Teilen-Menü schon angekommen war, konnte die App beim nächsten Teilen noch einmal hochladen, auch wenn du es inzwischen gelöscht hattest. Der Server sagt ihr jetzt, dass die Datei da war, und sie schickt sie nicht wieder. Das wirkt auch mit der App, die du schon hast. Im Browser gilt dasselbe, wenn die Verbindung genau am Ende eines Uploads abbricht."
+      }
+    ],
+    "smallTitle": "",
+    "small": []
+  },
   "0.2.0": {
     "lead": "Die Widgets der App für iPhone und iPad bleiben jetzt aktuell, ohne dass du die App öffnest.",
     "sections": [
