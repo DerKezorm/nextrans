@@ -10,6 +10,7 @@ connection open the log stays for all of them, also for other processes on the s
 * ``swapped()`` around putting another file in the database's place (a restore). With a connection held the log is
   nearly always there, and a process that was killed left what it wrote last only in it. So the log moves aside and
   comes back together with its database; deleting it first would lose that when the restore fails.
+* ``released()`` only closes and opens again, for an app that swaps the file in a way of its own.
 
 What stays: once the log was taken over completely (a checkpoint, about every 4 MB written), the next writer begins it
 anew and waits for the disk once, with the lock. The checkpoint itself holds no lock.
@@ -88,20 +89,25 @@ class HeldDatabase:
                 raw.close()
 
     @contextmanager
+    def released(self) -> Iterator[None]:
+        """Inside, nothing is held; afterwards the connection is held again if it was before, whatever happened. For an
+        app that puts the other file in place itself (``os.replace`` of a finished one)."""
+        held = self.is_open
+        self.close()
+        try:
+            yield
+        finally:
+            if held:
+                self.open()
+
+    @contextmanager
     def swapped(self, path: Path | None = None) -> Iterator[None]:
         """Inside, nothing is held and the place of the database is empty: the caller puts the other file there and
         does what belongs to it. All or nothing: when that raises, whatever lies there goes and the database from
         before comes back with its log; else the one from before is deleted. Afterwards the connection is held again
         if it was before. ``path``: another place than the engine's."""
-        target = path or self.path
-        held = self.is_open
-        self.close()
-        try:
-            with _aside(target):
-                yield
-        finally:
-            if held:
-                self.open()
+        with self.released(), _aside(path or self.path):
+            yield
 
 
 @contextmanager

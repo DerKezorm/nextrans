@@ -151,6 +151,22 @@ def test_when_that_fails_the_database_from_before_is_held_again(held: HeldDataba
     assert files(held) == ["app.db", "app.db-shm", "app.db-wal"]
 
 
+@pytest.mark.parametrize("fails", [True, False])
+def test_an_app_that_swaps_the_file_itself(held: HeldDatabase, tmp_path: Path, fails: bool) -> None:
+    held.open()
+    write(held.engine, "in the log")
+    try:
+        with held.released():
+            assert held.is_open is False and files(held) == ["app.db"], "the log is in the database"
+            if fails:
+                raise RuntimeError
+            os.replace(backup(tmp_path), held.path)
+    except RuntimeError:
+        assert fails
+    assert held.is_open is True
+    assert words(held.engine) == (["before", "in the log"] if fails else ["restored"])
+
+
 def killed(held: HeldDatabase, word: str) -> None:
     """``word`` stands only in the log, as after a process that was killed."""
     held.open()
