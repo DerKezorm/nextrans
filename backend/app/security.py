@@ -147,6 +147,7 @@ def session_account(db: Session, token: str | None) -> Account | None:
         db.delete(row)
         db.commit()
         return None
+    seen = row.last_seen_at if row is not None else None
     # Its last use is only a note (``db.note``): an open page reads on while another writer holds the database.
     session = sessions.current(KontenStore(db, only_notes=True), token)
     if session is None or session.kind != model2.KIND_BROWSER:
@@ -156,8 +157,10 @@ def session_account(db: Session, token: str | None) -> Account | None:
     account = db.get(Account, int(session.account_id))
     if account is None or account_out(account):
         return None
-    if db.dirty or db.new:
-        # ``current`` wrote the last use (at most every five minutes); the account's last use goes with it.
+    if row is not None and row.last_seen_at != seen:
+        # ``current`` wrote the last use (at most every five minutes); the account's last use goes with it. The row is
+        # asked and not ``db.dirty``: the store flushed it, so nothing is dirty any more, and without this commit
+        # "Stay signed in" ended 30 days after the sign-in, however often it was used.
         account.last_seen_at = utcnow()
         db.commit()
     account.provider_checked = bool(session.provider_checked)
