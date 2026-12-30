@@ -194,7 +194,6 @@
   "me": {
     "emailDeclined": "nextrans no longer asks about this address.",
     "emailTaken": "Address taken.",
-    "linked": "Your account is linked to {{name}}.",
     "password": {
       "done": "Password changed. Other browsers and connected devices have to sign in again.",
       "submit": "Change password"
@@ -206,7 +205,6 @@
       "done": "Every other browser and connected device is signed out."
     },
     "setupFirst": "The operator requires a second factor. Set it up here, then you can go on.",
-    "unlinked": "No longer linked to {{name}}.",
     "picture": {
       "remove": "Remove picture",
       "saved": "Profile picture saved.",

@@ -6,7 +6,7 @@
 
 import type { Readiness } from '../vendor/nexkonten/konten'
 import type { Enrolment, SecurityCalls } from '../vendor/nexkonten/SecurityBoxes'
-import type { AuthentikAddress } from '../vendor/nexoidc/oidc'
+import type { AuthentikAddress, MyOidcProvider } from '../vendor/nexoidc/oidc'
 
 export class ApiError extends Error {
   constructor(
@@ -228,7 +228,6 @@ export type Methods = {
   /** "Forgot your password?" by mail (a mail server, the public address, signing in by password). */
   forgot_mail?: boolean
 }
-/** An active provider and whether the own account is linked to it. */
 /** The operator's dialog "Reset the second factor": what the account has. */
 export type FactorResetOverview = {
   authenticator: boolean
@@ -236,7 +235,9 @@ export type FactorResetOverview = {
   passkeys: { uid: string; name: string }[]
   devices: { uid: string; label: string }[]
 }
-export type MyProvider = ProviderButton & { linked: boolean; managed: string }
+/** An active provider for the box "Sign-in providers": whether the own account is linked to it, and how the account
+ * proves itself before it links it (the shared sign-in module, `linking.overview`). */
+export type MyProvider = MyOidcProvider
 /** A provider an account is linked to, as a mark in the operator's account list. */
 export type LinkedProvider = { id: number; slug: string; label: string; managed: string }
 

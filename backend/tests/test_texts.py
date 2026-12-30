@@ -72,7 +72,7 @@ def shared_texts(language: str) -> dict[str, str]:
 def test_the_scan_finds_the_codes_it_should() -> None:
     codes = server_codes()
     # One of each way in: error(), a typed error, a refusal of the middleware, a sign-in redirect.
-    assert {"not_found", "email_taken", "client_required", "oidc_only_account", "last_operator", "backup_too_new",
+    assert {"not_found", "email_taken", "client_required", "fresh_sign_in_required", "last_operator", "backup_too_new",
             "storage_full"} <= codes
     # A floor: the scan reads the whole server, not one file.
     assert len(codes) > 60

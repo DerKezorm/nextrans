@@ -194,7 +194,6 @@
   "me": {
     "emailDeclined": "nextrans fragt nicht mehr nach dieser Adresse.",
     "emailTaken": "Adresse übernommen.",
-    "linked": "Dein Konto ist mit {{name}} verknüpft.",
     "password": {
       "done": "Passwort geändert. Andere Browser und verbundene Geräte müssen sich neu anmelden.",
       "submit": "Passwort ändern"
@@ -206,7 +205,6 @@
       "done": "Alle anderen Browser und verbundenen Geräte sind abgemeldet."
     },
     "setupFirst": "Der Betreiber verlangt einen zweiten Faktor. Richte ihn hier ein, dann geht es weiter.",
-    "unlinked": "Nicht mehr mit {{name}} verknüpft.",
     "picture": {
       "remove": "Bild entfernen",
       "saved": "Profilbild gespeichert.",
