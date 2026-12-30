@@ -1,4 +1,23 @@
 {
+  "0.2.3": {
+    "lead": "Konten ohne Passwort können ihren Anmeldeanbieter wechseln, und „Angemeldet bleiben“ hält, solange du nextrans benutzt.",
+    "sections": [
+      {
+        "title": "Anderer Anmeldeanbieter ohne Passwort",
+        "where": "Mein Konto › Sicherheit › Anmeldeanbieter",
+        "body": "Meldest du dich nur über einen Anbieter an, konntest du bisher keinen zweiten verknüpfen. Jetzt meldest du dich noch einmal beim bisherigen Anbieter an, es geht gleich weiter zum neuen, und danach kannst du den alten lösen. Der letzte Zugang zu deinem Konto bleibt immer bestehen."
+      },
+      {
+        "title": "Angemeldet bleiben hält wieder",
+        "where": "Anmeldeseite",
+        "body": "Mit dem Haken „Angemeldet bleiben“ war nach 30 Tagen Schluss, auch wenn du nextrans jeden Tag benutzt hast. Jetzt zählen die 30 Tage ab der letzten Nutzung, und unter „Angemeldete Geräte“ steht, wann ein Gerät wirklich zuletzt da war."
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Braucht eine Änderung eine frische Anmeldung beim Anbieter, steht der Knopf dafür jetzt gleich in der Meldung und bringt dich danach zurück."
+    ]
+  },
   "0.2.2": {
     "lead": "nextrans bleibt erreichbar, auch wenn die Festplatte des Servers gerade hängt.",
     "sections": [

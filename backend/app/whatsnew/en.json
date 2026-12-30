@@ -1,4 +1,23 @@
 {
+  "0.2.3": {
+    "lead": "Accounts without a password can change their sign-in provider, and “Stay signed in” lasts as long as you use nextrans.",
+    "sections": [
+      {
+        "title": "Another sign-in provider without a password",
+        "where": "My account › Security › Sign-in providers",
+        "body": "If you only sign in through a provider, you could not link a second one so far. Now you sign in once more at the provider you have, go straight on to the new one, and can then unlink the old one. The last way into your account always stays."
+      },
+      {
+        "title": "Stay signed in lasts again",
+        "where": "Sign-in page",
+        "body": "With “Stay signed in” ticked you were still signed out after 30 days, even if you used nextrans every day. The 30 days now count from the last use, and “Signed-in devices” shows when a device was really last here."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "When a change needs a fresh sign-in at your provider, the button for it now stands right in the message and brings you back afterwards."
+    ]
+  },
   "0.2.2": {
     "lead": "nextrans stays reachable even while the disk of the server hangs.",
     "sections": [
